@@ -1,3 +1,4 @@
+//view the game on player's own board 
 export function createPlayerGameView(game, userId) {
     let ownBoard;
     let opponentBoard;
@@ -26,7 +27,7 @@ export function createPlayerGameView(game, userId) {
         opponentSunkShips
     };
 }
-
+//view the game after finished
 export function createSpectatorGameView(game, players) {
     const emailById = new Map(players.map((player) => [player._id, player.email]));
     const player1SunkShips = findSunkShips(game.board1);
@@ -48,13 +49,14 @@ export function createSpectatorGameView(game, players) {
         }
     };
 }
-
+//helper function: each ship's cell need all hit, marked as sunk
 function findSunkShips(board) {
     const shipCells = new Map();
-
+    //find all cells for each ship
     for (const row of board) {
         for (const cell of row) {
             if (cell.ship) {
+                //all cells for the same ship stored in cells; if not exist, create a new array
                 const cells = shipCells.get(cell.ship) || [];
                 cells.push(cell);
                 shipCells.set(cell.ship, cells);
@@ -62,23 +64,47 @@ function findSunkShips(board) {
         }
     }
 
-    return [...shipCells.entries()]
-        .filter(([, cells]) => cells.every((cell) => cell.shot === 'hit'))
-        .map(([shipName]) => shipName);
+    //each ship: [shipName, cells]
+    const shipEntries = [...shipCells.entries()];
+    //filter: every cell are hit
+    const sunkShipEntries = shipEntries.filter(([, cells]) =>
+        cells.every((cell) => cell.shot === 'hit')
+    );
+    //get the ship name(sunk)
+    const sunkShipNames = sunkShipEntries.map(([shipName]) => shipName);
+    return sunkShipNames;
 }
-
+//helper function: each cell's shot status is visible, but sunk ships are marked as sunk
 function visibleBoard(board, sunkShips) {
     const sunkShipNames = new Set(sunkShips);
+    const rows = [];
 
-    return board.map((row) => row.map((cell) => ({
-        shot: cell.shot,
-        sunk: Boolean(cell.ship && sunkShipNames.has(cell.ship) && cell.shot === 'hit')
-    })));
+    //build visible board row by row
+    for (const row of board) {
+        const visibleRow = [];
+        for (const cell of row) {
+            //all cells of the same ship are hit, marked as sunk
+            const isSunkHit =
+                Boolean(cell.ship && sunkShipNames.has(cell.ship) && cell.shot === 'hit');
+            visibleRow.push({ shot: cell.shot, sunk: isSunkHit });
+        }
+        rows.push(visibleRow);
+    }
+
+    return rows;
 }
-
+//helper function: each cell's ship status is visible for own board
 function ownBoardView(board) {
-    return board.map((row) => row.map((cell) => ({
-        ship: cell.ship,
-        shot: cell.shot
-    })));
+    const rows = [];
+
+    //build own board row by row
+    for (const row of board) {
+        const ownRow = [];
+        for (const cell of row) {
+            ownRow.push({ ship: cell.ship, shot: cell.shot });
+        }
+        rows.push(ownRow);
+    }
+
+    return rows;
 }
