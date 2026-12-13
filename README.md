@@ -212,3 +212,35 @@ A guest receives `401` when requesting an active game. A signed-in nonparticipan
 4. Load the game as either participant to receive that player's view.
 5. The player whose ID matches `turn` sends a shot with integer coordinates from `0` to `9`.
 6. Refresh the game view to see the latest state. The server decides the hit or miss, records the shot, and changes the turn.
+
+## Liar’s Dice (live game)
+
+Rules live in `@irensuzy/arcade-core`. This API file is `src/liars-dice/game.js`. Rooms and WebSockets are not in this file.
+
+**Rules used:** 3–6 players (6 TBD). Each player starts with 5 dice. Ones are wild except when the bid is on 1s. A bid is `{ quantity, face }` and must go up in quantity, or keep quantity and raise face. A challenge holds if matching dice ≥ the bid (equal counts). The loser loses one die. Last player with dice wins. If the current player is disconnected for 20 seconds (TBD), turn passes to the next online player who still has dice.
+
+**What the room layer should call**
+
+| Export | When |
+|--------|------|
+| `onGameStart(room, helpers)` | Someone starts the game |
+| `OnGameMessage(room, playerId, message, helpers)` | A player sends `bid` or `challenge` |
+| `onPlayerDisconnect(room, playerId, helpers)` | A player drops |
+| `onPlayerReconnect(room, playerId, helpers)` | A player comes back |
+| `viewFor(room, playerId)` | Build that player’s private `state` |
+
+`room.game` holds dice, turn, bid, phase (`play` / `over`), winner, turnCount. `room.players` is `{ id, connected }[]`.
+
+`helpers`: `sendTo(playerId, msg)`, `broadcast(msg)`, `saveFinishedGame(room, { winner })`.
+
+**Messages**
+
+Player → server: `{ type: 'bid', quantity, face }` or `{ type: 'challenge' }`.
+
+Server → player:
+
+- `state` — your dice only; others show dice count and connected
+- `reveal` — all dice for the round that just ended
+- `gameover` — `{ winner }`
+- illegal moves return `{ error }` and do not change the game
+
