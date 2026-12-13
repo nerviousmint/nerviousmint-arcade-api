@@ -1,4 +1,5 @@
 import { rollDice, isHigherBid, countMatching, resolveChallenge } from '@irensuzy/arcade-core';
+import { sendToPlayer, sendToEachPlayer, sendToRoom, saveFinishedGame } from '../send.js';
 export const min_players = 3;
 export const max_players = 6;
 
@@ -25,8 +26,7 @@ export function viewFor(room, playerId){
     };
 }
 //if someone start game, generate dice for each player
-//need modify helpers from Kone
-export function onGameStart(room, helpers){
+export function onGameStart(room){
     const dice = {};
     for(const player of room.players){
         //5 dice for each player
@@ -42,13 +42,11 @@ export function onGameStart(room, helpers){
         phase: 'play',
         turnCount: 0
     };
-    for (const player of room.players){
-        helpers.sendTo(player.id, viewFor(room, player.id));
-    }
+    sendToEachPlayer(room, (playerId) => viewFor(room, playerId));
 }
 //when someone bid,update the game state
 //bid= {quantity:number, face:number,playerId:string}
-export function OnGameMessage(room,playerId,message,helpers){
+export function OnGameMessage(room,playerId,message){
     const game = room.game;
     //compare game.bid with currentBid
     if(message.type === 'bid'){
@@ -65,10 +63,7 @@ export function OnGameMessage(room,playerId,message,helpers){
         game.bid = {...currentBid, playerId};
         game.turn = nextPlayer(room, playerId);
         game.turnCount+=1;
-        //status update to everyone
-        for(const player of room.players){
-            helpers.sendTo(player.id, viewFor(room, player.id));
-        }
+        sendToEachPlayer(room, (id) => viewFor(room, id));
         return;
     }
     //if challege
@@ -97,8 +92,7 @@ export function OnGameMessage(room,playerId,message,helpers){
         }else{
             loserid = game.bid.playerId;
         }
-        //boardcast result to everyone
-        helpers.broadcast({
+        sendToRoom(room, {
             //reveal:show everyone's dice for this round after a challenge
             type: 'reveal',
             dice: game.dice,
@@ -121,11 +115,15 @@ export function OnGameMessage(room,playerId,message,helpers){
             game.winner = remaining[0];
             game.phase = 'over';
             game.turn = null;
-            helpers.broadcast({
+            sendToRoom(room, {
                 type: 'gameover',
                 winner: game.winner
             });
-            helpers.saveFinishedGame(room,{winner:game.winner});
+            saveFinishedGame(room, {
+                winnerId: game.winner,
+                players: room.players,
+                finishedAt: new Date()
+            });
             return;
         }
         //otherwise, continue the game
@@ -140,14 +138,12 @@ export function OnGameMessage(room,playerId,message,helpers){
             game.turn = nextPlayer(room, loserid);
         }
         game.turnCount+=1;
-        for(const player of room.players){
-            helpers.sendTo(player.id, viewFor(room, player.id));
-        }
+        sendToEachPlayer(room, (id) => viewFor(room, id));
         return;
     }
 }
 // current player dropped: wait 20s, then pass turn to the next online player
-export function onPlayerDisconnect(room, playerId, helpers) {
+export function onPlayerDisconnect(room, playerId) {
     const game = room.game;
     //immediately ask whether it is unconnected player's turn
     if (game.phase !== 'play' || game.turn !== playerId) {
@@ -184,15 +180,13 @@ export function onPlayerDisconnect(room, playerId, helpers) {
         //otherwise, pass turn to the next online player
         game.turn = nextId;
         game.turnCount += 1;
-        for (const player of room.players) {
-            helpers.sendTo(player.id, viewFor(room, player.id));
-        }
+        sendToEachPlayer(room, (id) => viewFor(room, id));
     }, 20000);
 }
 
 // player is back: it may connect to a new wesocket,so send the current private view 
-export function onPlayerReconnect(room, playerId, helpers) {
-    helpers.sendTo(playerId, viewFor(room, playerId));
+export function onPlayerReconnect(room, playerId) {
+    sendToPlayer(room, playerId, viewFor(room, playerId));
 }
 
 //helper function to find the next online player

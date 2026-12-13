@@ -223,15 +223,20 @@ Rules live in `@irensuzy/arcade-core`. This API file is `src/liars-dice/game.js`
 
 | Export | When |
 |--------|------|
-| `onGameStart(room, helpers)` | Someone starts the game |
-| `OnGameMessage(room, playerId, message, helpers)` | A player sends `bid` or `challenge` |
-| `onPlayerDisconnect(room, playerId, helpers)` | A player drops |
-| `onPlayerReconnect(room, playerId, helpers)` | A player comes back |
+| `onGameStart(room)` | Someone starts the game |
+| `OnGameMessage(room, playerId, message)` | A player sends `bid` or `challenge` |
+| `onPlayerDisconnect(room, playerId)` | A player drops |
+| `onPlayerReconnect(room, playerId)` | A player comes back |
 | `viewFor(room, playerId)` | Build that player’s private `state` |
 
 `room.game` holds dice, turn, bid, phase (`play` / `over`), winner, turnCount. `room.players` is `{ id, connected }[]`.
 
-`helpers`: `sendTo(playerId, msg)`, `broadcast(msg)`, `saveFinishedGame(room, { winner })`.
+甲 provides (see `src/send.js` until the real room layer exists):
+
+- `sendToPlayer(room, userId, msg)` — one player (reconnect)
+- `sendToEachPlayer(room, buildMessage)` — each player gets `buildMessage(playerId)` (private `state`)
+- `sendToRoom(room, msg)` — whole room (`reveal`, `gameover`)
+- `saveFinishedGame(room, { winnerId, players, finishedAt })`
 
 **Messages**
 
