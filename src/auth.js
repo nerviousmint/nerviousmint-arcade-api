@@ -44,16 +44,23 @@ authRoutes.post('/login', async (context) => {
         return context.json({ error: 'Email or password is incorrect' }, 401);
     }
     // generate new sessionID
-    const sessionId = randomUUID();
-    await database.collection('sessions').insertOne({
-        _id: sessionId,
-        userId: user._id,
-        //7 days, outdate will delete by db
-        createdAt: new Date()
-    });
+    const sessionId = await createSession(user, database);
 
     return context.json({ user: publicUser(user), sessionId }, 200);
 });
+
+// helper method to create a session
+// ensure /login and /oauth get the same sessionId
+export async function createSession(user, database ){
+    const sessionId = randomUUID();
+    await database.collection('sessions').insertOne({
+    _id: sessionId,
+    userId: user._id,
+        //7 days, outdate will delete by db
+    createdAt: new Date()
+});
+return sessionId;
+}
 
 //POST /api/auth/logout
 authRoutes.post('/logout', async (context) => {
@@ -73,7 +80,7 @@ authRoutes.get('/me', async (context) => {
     return context.json({ user: publicUser(session.user) }, 200);
 });
 
-function publicUser(user) {
+export function publicUser(user) {
     return { id: user._id, email: user.email };
 }
 //helper method: read & parse & validate password and email
