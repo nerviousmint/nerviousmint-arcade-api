@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { authRoutes } from './auth.js';
 import { connectToDatabase } from './db.js';
 import { gameRoutes } from './games.js';
+import { oauthRoutes } from './oauth.js';
 
 //main app: wire routes and start HTTP server
 const app = new Hono();
@@ -10,6 +11,8 @@ const app = new Hono();
 //mount auth and game APIs
 app.route('/api/auth', authRoutes);
 app.route('/api/games', gameRoutes);
+app.route('/api/auth', oauthRoutes);   
+
 
 //uncaught errors in routes become 500 JSON
 app.onError((error, context) => {
