@@ -14,7 +14,7 @@ npm install
 cp .env.example .env
 ```
 
-Set `MONGODB_URI`, `MONGODB_DB` and `TICKET_SECRET` in `.env`, then start the API. `TICKET_SECRET` signs WebSocket tickets (see [Realtime (WebSocket)](#realtime-websocket)); any long random string works, for example the output of `openssl rand -hex 32`. Use a different value in production.
+Set `MONGODB_URI`, `MONGODB_DB`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `TICKET_SECRET` in `.env`, then start the API. The two GitHub values come from the development OAuth App (see [GitHub OAuth login](#github-oauth-login)). `TICKET_SECRET` signs WebSocket tickets (see [Realtime (WebSocket)](#realtime-websocket)); any long random string works, for example the output of `openssl rand -hex 32`. Use a different value in production.
 
 ```bash
 npm run dev
@@ -52,6 +52,49 @@ JSON error responses use this shape:
 | `GET /api/auth/me` | Yes | No body | `200` with `{ "user": { "id": "...", "email": "a@example.com" } }` |
 
 Signup and login trim whitespace and convert email to lowercase. Passwords must be at least eight characters. The database stores a bcrypt hash, never the submitted password. Registering an email that already exists returns `409`.
+
+## GitHub OAuth login
+
+Players can log in with GitHub instead of a password. The login uses GitHub's OAuth web flow and is built by hand; there is no hosted auth product such as Auth0 or Clerk. The SvelteKit app handles the redirects and checks `state` (see the frontend README). This API does the part that needs the client secret.
+
+| Method and path | Auth | Request | Success |
+|---|---|---|---|
+| `POST /api/auth/github` | No | `{"code":"<code GitHub sent to the callback>"}` | `200` with `{ "user": { "id": "...", "email": "..." }, "sessionId": "..." }` |
+
+What the API does with the code (`src/oauth.js`):
+
+1. **Exchanges the code for an access token.** It calls `https://github.com/login/oauth/access_token` with `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. Only this server ever sees the client secret and the token; the browser never does.
+2. **Reads the user's email addresses.** It calls `GET https://api.github.com/user/emails` with the token. The app asks only for the `user:email` scope, and it uses the token only for this one request. The token is not stored.
+3. **Picks the email that is both primary and verified.** Other addresses are ignored, because GitHub lets anyone add an address they do not own as an unverified secondary email. The email is lowercased, as at signup.
+4. **Finds the existing user with that email** and creates a normal session with the same `createSession` as password login. From here a GitHub user is exactly like any other user: the same `arcade_session` cookie, the same Bearer session, the same socket tickets.
+
+| Status | When |
+|---|---|
+| `400` | Body is not JSON, or `code` is missing |
+| `401` | GitHub rejected the code (bad, expired or already used), the email request failed, or the GitHub account has no verified primary email |
+| `404` | No account in this app uses that email |
+| `200` | Logged in |
+
+### Same email as a password account
+
+**GitHub login only signs in to accounts that already exist. It never creates an account.**
+
+- If a user registered `a@example.com` with a password, and `a@example.com` is the verified primary email on their GitHub account, then "Log in with GitHub" signs them in to **that same account**. Their games and wins are the same, and their password keeps working too. One email means one user.
+- If no account has that email, the API returns `404`. The frontend sends the user to the register page with the message "No arcade account uses your GitHub email yet". After they register with that email, GitHub login works for them.
+
+We chose this because each user is identified by their email, and requiring a verified GitHub email proves the person controls it. Auto-creating accounts would give GitHub users accounts without a password and add a second kind of user that the rest of the app would have to handle. Linking by verified email keeps a single kind of user.
+
+### Setup: separate OAuth apps for development and production
+
+Create two OAuth Apps under GitHub → Settings → Developer settings → OAuth Apps. Each app allows only one callback URL, so local and deployed logins need different apps:
+
+| | Development app | Production app |
+|---|---|---|
+| Homepage URL | `http://localhost:5173` | `https://nerviousmint-arcade.onrender.com` |
+| Authorization callback URL | `http://localhost:5173/login/github/callback` | `https://nerviousmint-arcade.onrender.com/login/github/callback` |
+| API env vars | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` in `.env` | same names, set in Render's Environment tab |
+
+The client secret belongs only in this API's environment. It is never committed, and it is never given to the frontend.
 
 ## Game endpoints
 
