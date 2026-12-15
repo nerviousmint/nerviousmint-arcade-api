@@ -27,6 +27,7 @@ export function attachWebSocket(server) {
         socket.isAlive = true;
         socket.userId = null;   // set after a valid 'auth'
         socket.room = null;     // set after a valid 'join'
+        // set back to true when recieve a pong
         socket.on('pong', () => {
             socket.isAlive = true;
         });
@@ -63,16 +64,20 @@ export function attachWebSocket(server) {
     });
 
     // heartbeat: ping everyone every 10s; whoever missed the last pong is gone
-    const interval = setInterval(() => {
+    function checkHeartBeat() {
         for (const socket of wss.clients) {
-            if (!socket.isAlive) {
-                socket.terminate();   // fires 'close' -> handleClose
+            if (!socket.isAlive){
+                socket.terminate();
                 continue;
             }
+            // set false and wait it change back to true
             socket.isAlive = false;
+            // browser will return a pong back when recieve a ping
             socket.ping();
         }
-    }, HEARTBEAT_MS);
+    }
+
+    const interval = setInterval( checkHeartBeat, HEARTBEAT_MS);
     wss.on('close', () => clearInterval(interval));
 
     return wss;
