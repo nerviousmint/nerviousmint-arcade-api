@@ -1,4 +1,7 @@
 import { getDatabase } from './db.js';
+// Not 
+// Ready
+// Yet
 
 // game.js builds flat messages: { type: 'state', phase, dice, ... }
 // the protocol is { type, payload }, so every outgoing message is wrapped here
