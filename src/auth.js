@@ -6,6 +6,7 @@ import { getDatabase } from './db.js';
 export const authRoutes = new Hono();
 
 //POST /api/auth/signup
+// check credential -- create user -- check DB -- insert user
 authRoutes.post('/signup', async (context) => {
     const credentials = await readCredentials(context);
     if (credentials.error) return credentials.error;
@@ -33,6 +34,7 @@ authRoutes.post('/signup', async (context) => {
 });
 
 //POST /api/auth/login
+// check credential -- check DB -- create session
 authRoutes.post('/login', async (context) => {
     const credentials = await readCredentials(context);
     if (credentials.error) return credentials.error;
@@ -47,7 +49,7 @@ authRoutes.post('/login', async (context) => {
     const sessionId = await createSession(user, database);
 
     return context.json({ user: publicUser(user), sessionId }, 200);
-});
+}); 
 
 // helper method to create a session
 // ensure /login and /oauth get the same sessionId
@@ -66,6 +68,7 @@ return sessionId;
 authRoutes.post('/logout', async (context) => {
     // get sessionID from req
     const session = await getCurrentSession(context);
+    // return if not a valid session
     if (!session) return context.json({ error: 'Authentication required' }, 401);
     // delete -- cannot find -- logout
     await getDatabase().collection('sessions').deleteOne({ _id: session.sessionId });
